@@ -1,0 +1,3 @@
+# Optional artifact upload support. Core local scripts still use requirements.txt.
+boto3==1.40.45
+google-cloud-storage==3.4.1

@@ -17,3 +17,5 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Smoke test with actual historical data and fixed-origin baselines
         run: python -m src.forecasting --models mean_train naive_last seasonal_naive_52
+      - name: Smoke test isolated batch report output
+        run: python -m src.batch --models mean_train naive_last seasonal_naive_52

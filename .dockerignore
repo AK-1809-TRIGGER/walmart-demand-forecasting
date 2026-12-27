@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+**/.ipynb_checkpoints
+.env*
+**/.env*
+reports
+charts
+Output
+notebooks
+data/merged_data.csv

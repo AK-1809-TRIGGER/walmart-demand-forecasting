@@ -1,0 +1,31 @@
+{
+  "family": "walmart-forecast-batch",
+  "requiresCompatibilities": ["FARGATE"],
+  "networkMode": "awsvpc",
+  "cpu": "1024",
+  "memory": "2048",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "executionRoleArn": "REPLACE_EXECUTION_ROLE_ARN",
+  "taskRoleArn": "REPLACE_BATCH_TASK_ROLE_ARN",
+  "containerDefinitions": [
+    {
+      "name": "forecast",
+      "image": "REPLACE_ECR_IMAGE_URI",
+      "essential": true,
+      "environment": [
+        {"name": "BATCH_OUTPUT_URI", "value": "s3://REPLACE_REPORT_BUCKET/walmart"}
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "REPLACE_LOG_GROUP",
+          "awslogs-region": "REPLACE_REGION",
+          "awslogs-stream-prefix": "batch"
+        }
+      }
+    }
+  ]
+}

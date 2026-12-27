@@ -53,7 +53,7 @@ python -m src.forecasting --all-stores
 python -m src.stockout_risk
 # 5. Render charts from the generated prediction / metric tables.
 python -m src.reporting
-# 6. Run nine regression tests.
+# 6. Run the regression tests.
 python -m unittest discover -s tests -v
 ```
 
@@ -68,6 +68,12 @@ python -m src.forecasting --models mean_train naive_last seasonal_naive_52
 The original script entry points also work: `python src/arima_model.py` or `python src/prophet_model.py`. They run the same baselines and specified model. To explore other series, use `--store N --dept N`; series with absent intermediate weeks are rejected instead of silently zero-imputing sales.
 
 Optional notebook walkthrough: [notebooks/walmart.ipynb](notebooks/walmart.ipynb) reuses these exact functions rather than duplicating model code. Install Jupyter separately (`python -m pip install jupyter`) if needed.
+
+## Batch packaging and cloud preparation
+
+The versioned batch can run locally with `python -m src.batch`, or in the supplied non-root Docker image. It writes separate report files and a manifest with input/report hashes; optional write-once export to private Cloud Storage (GCP) or S3 (AWS) uses provider workload identity rather than hard-coded secrets.
+
+See the [AWS ECS Fargate and Google Cloud Run Jobs deployment runbook](docs/CLOUD_DEPLOYMENT.md), including local image smoke-test instructions, example task definition, least-privilege setup, costs, failure checks and cleanup. The full batch and offline artifact upload behavior were tested locally. Docker and live cloud deployment have **not** been verified; no cloud account or resource was created.
 
 ## Data and business interpretation
 
