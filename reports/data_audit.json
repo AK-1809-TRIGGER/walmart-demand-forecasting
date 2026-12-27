@@ -1,0 +1,41 @@
+{
+  "raw_sales": {
+    "rows": 421570,
+    "columns": 5,
+    "stores": 45,
+    "departments": 81,
+    "weeks": 143,
+    "first_week": "2010-02-05",
+    "last_week": "2012-10-26",
+    "negative_net_sales_rows": 1285
+  },
+  "original_merged_csv": {
+    "rows": 421570,
+    "columns": 20,
+    "stores": 45,
+    "departments": 81,
+    "weeks": 143,
+    "first_week": "2010-02-05",
+    "last_week": "2012-10-26",
+    "negative_net_sales_rows": 1285
+  },
+  "validated_merge": {
+    "rows": 421570,
+    "columns": 19,
+    "stores": 45,
+    "departments": 81,
+    "weeks": 143,
+    "first_week": "2010-02-05",
+    "last_week": "2012-10-26",
+    "negative_net_sales_rows": 1285
+  },
+  "duplicate_raw_keys": 0,
+  "environment": {
+    "python": "3.12.16",
+    "pandas": "2.2.3",
+    "numpy": "2.3.5",
+    "statsmodels": "0.14.6",
+    "prophet": "1.1.7",
+    "cmdstanpy": "1.2.5"
+  }
+}

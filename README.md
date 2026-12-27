@@ -1,344 +1,130 @@
-# Walmart Sales Forecasting & Inventory Risk Intelligence System
+# Walmart weekly sales forecasting
 
-## Overview
+A reproducible data-science portfolio project exploring historical retail sales and comparing simple and statistical forecasts with a chronological holdout. The project asks: **does ARIMA or Prophet actually improve on a simple seasonal rule?**
 
-This project is an end-to-end retail demand forecasting and inventory risk intelligence system built using Walmart’s historical sales dataset. The objective of the project is to analyze large-scale retail sales data, identify seasonal demand patterns, forecast future sales, and detect departments with high stockout risk using time-series forecasting techniques and business analytics.
+> Historical Kaggle competition data, not a live Walmart system or client engagement. Forecast scores are retrospective test errors; the department indicator is a historical sales-volatility proxy, not a validated stockout probability.
 
-The project combines Exploratory Data Analysis (EDA), statistical forecasting, and business intelligence techniques to generate actionable retail insights for inventory planning and sales optimization.
+## Results at a glance
 
----
+**All committed sales records:** 421,570 store/dept/week observations, 45 stores, 81 distinct department IDs, 143 Fridays (2010-02-05 to 2012-10-26). The raw CSV and previously committed merged CSV both have these counts. The earlier README listed 241,338 rows / 25 stores / 80 departments; that subset was not reproduced from the committed data, so it is not used here. The revised merge retains 421,570 rows with 19 columns (one shared holiday field rather than duplicate `IsHoliday_x` / `IsHoliday_y`).
 
-# Problem Statement
+### Leakage-free, fixed-origin holdout
 
-Retail chains such as Walmart face major challenges in accurately forecasting weekly sales and maintaining optimal inventory levels across multiple stores and departments. Incorrect demand forecasting may lead to:
+- Train: **131 weeks**, 2010-02-05 to 2012-08-03.
+- Holdout: **12 weeks**, 2012-08-10 to 2012-10-26 (both scopes).
+- Forecast every holdout Friday from a single cutoff; no actual holdout targets are used for fit, baseline, tuning or lag features.
+- Baselines: constant **training** mean, last training observation, and last year's corresponding week (52-week seasonal naive).
+- Models: ARIMA(1,1,1) and Prophet (yearly seasonality; daily/weekly disabled because the observations are weekly). Neither model uses future sales or unknown covariates.
 
-* Stockouts during peak demand periods
-* Overstocking and increased storage costs
-* Revenue loss during holiday seasons
-* Inefficient supply chain planning
+| Model | Store 1 / Dept 1 RMSE ($) | Store 1 / Dept 1 MAE ($) | Aggregate RMSE ($) | Aggregate MAE ($) |
+|---|---:|---:|---:|---:|
+| Training mean | 4,402.32 | 3,866.40 | 1,794,183.45 | 1,352,197.39 |
+| Last training week | 4,684.67 | 3,413.38 | 1,969,608.58 | 1,442,375.23 |
+| 52-week seasonal naive | **1,776.66** | **1,456.28** | 1,160,987.12 | 974,641.62 |
+| ARIMA(1,1,1) | 3,584.57 | 3,198.07 | 1,799,569.53 | 1,342,710.17 |
+| Prophet | 2,275.52 | 1,808.57 | **1,079,794.30** | **833,875.45** |
 
-The goal of this project is to build a forecasting and risk analysis pipeline capable of:
+These numbers come from the same test dates and frozen definitions, with validated Pandas joins and Pandas/NumPy aggregation. Lower is better. Aggregate Prophet had the lowest errors **at the aggregate scope**; seasonal naive was better at Store 1 / Dept 1. The model choice is not universal; a different test period, scope or feature availability could reverse the result. No training accuracy or financial impact is claimed.
 
-* Understanding historical sales behavior
-* Identifying seasonal and holiday demand spikes
-* Forecasting future weekly sales
-* Detecting departments at inventory risk
-* Supporting business decision-making using analytical insights
+**Inspect the evidence:** [store/department metrics](reports/store_1_dept_1_metrics.csv) · [store/department predictions](reports/store_1_dept_1_predictions.csv) · [all-store metrics](reports/all_stores_metrics.csv) · [all-store predictions](reports/all_stores_predictions.csv) · [split metadata](reports/all_stores_split.json).
 
----
+Compared with the earlier notebook, the holdout mean and standard deviation are no longer used to construct a retrospectively informed baseline. Forecast dates are now the actual Friday holdout timestamps (rather than default Sunday weeks). The ARIMA configuration has been standardized to a fixed nonseasonal model, with annual seasonality represented in the explicit seasonal-naive benchmark. This is a new evaluation, not confirmation of the earlier resume metrics.
 
-# Dataset Information
+## Reproduce locally
 
-The project uses Walmart’s historical retail dataset containing weekly sales records.
+Python 3.12; no tokens or paid cloud resources required. From the repository root:
 
-## Dataset Statistics
+```bash
+python -m venv .venv
+# macOS/Linux:
+source .venv/bin/activate
+# Windows PowerShell instead:
+# .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 
-* Total Records: 241,338
-* Total Features: 20
-* Stores: 25
-* Departments: 80
-* Time Period: February 2010 – October 2012
-
-## Files Used
-
-### train.csv
-
-Contains weekly sales data for each store and department.
-
-### stores.csv
-
-Contains store metadata such as store type and size.
-
-### features.csv
-
-Contains external factors affecting sales:
-
-* Temperature
-* Fuel Price
-* CPI
-* Unemployment
-* MarkDown values
-* Holiday information
-
----
-
-# Technologies Used
-
-## Programming Language
-
-* Python
-
-## Libraries & Frameworks
-
-* Pandas
-* NumPy
-* Matplotlib
-* Seaborn
-* Statsmodels
-* Facebook Prophet
-* Scikit-learn
-
-## Development Environment
-
-* Jupyter Notebook
-* VS Code
-
----
-
-# Project Workflow
-
-## 1. Data Collection & Integration
-
-The following datasets were merged:
-
-* train.csv
-* stores.csv
-* features.csv
-
-Data merging was performed using:
-
-* Store
-* Date
-
-The final merged dataset was saved as:
-
-```text
-merged_data.csv
+# 1. Validate raw inputs and reproduce the joined dataset.
+python merge.py
+# 2. Descriptive statistics and data quality.
+python -m src.EDA
+# 3. Comparable 12-week forecasting evaluation on both scopes.
+python -m src.forecasting
+python -m src.forecasting --all-stores
+# 4. Department volatility (descriptive, not a stockout classifier).
+python -m src.stockout_risk
+# 5. Render charts from the generated prediction / metric tables.
+python -m src.reporting
+# 6. Run nine regression tests.
+python -m unittest discover -s tests -v
 ```
 
----
+Outputs default to `reports/generated/` (ignored by Git), separate from versioned evidence in `reports/`. The generated joined CSV does not overwrite the original. Use `--output-dir reports` or `--output reports/department_volatility.csv` only when intentionally refreshing the committed result snapshots.
 
-# 2. Data Preprocessing
+For faster iteration without fitting ARIMA/Prophet:
 
-The preprocessing stage included:
-
-* Date conversion to datetime format
-* Handling missing values
-* Feature extraction:
-
-  * Year
-  * Month
-  * Week
-* Duplicate checks
-* Dataset validation
-
----
-
-# 3. Exploratory Data Analysis (EDA)
-
-Extensive EDA was performed to understand sales behavior and demand patterns.
-
-## Analysis Performed
-
-### Weekly Sales Trend Analysis
-
-Analyzed overall sales movement over time.
-
-### Holiday Sales Analysis
-
-Compared holiday vs non-holiday sales performance.
-
-### Top Performing Stores
-
-Identified stores generating the highest revenue.
-
-### Seasonal Demand Analysis
-
-Detected monthly and yearly seasonality patterns.
-
-### Department-Wise Sales Analysis
-
-Compared sales distribution across departments.
-
-### Volatility Analysis
-
-Measured sales fluctuations using standard deviation and average sales.
-
----
-
-# Data Visualizations
-
-The following visualizations were generated:
-
-* Weekly Sales Trend
-* Holiday vs Non-Holiday Sales
-* Top Stores by Revenue
-* Seasonal Heatmap
-* Forecast Comparison Graphs
-* Stockout Risk Visualization
-* Model Performance Comparison
-
----
-
-# Forecasting Models Used
-
-The project compares multiple forecasting approaches for weekly sales prediction.
-
----
-
-## 1. Naive Baseline Model
-
-A simple baseline model was created using previous sales values as forecasts.
-
-### Purpose
-
-* Establish a benchmark performance
-* Compare advanced forecasting models against a simple approach
-
----
-
-## 2. ARIMA Model
-
-ARIMA (AutoRegressive Integrated Moving Average) was used for statistical time-series forecasting.
-
-### ARIMA Configuration
-
-```text
-order = (1,1,1)
-seasonal_order = (1,1,0,52)
+```bash
+python -m src.forecasting --models mean_train naive_last seasonal_naive_52
 ```
 
-### Why ARIMA?
+The original script entry points also work: `python src/arima_model.py` or `python src/prophet_model.py`. They run the same baselines and specified model. To explore other series, use `--store N --dept N`; series with absent intermediate weeks are rejected instead of silently zero-imputing sales.
 
-ARIMA is effective for:
+Optional notebook walkthrough: [notebooks/walmart.ipynb](notebooks/walmart.ipynb) reuses these exact functions rather than duplicating model code. Install Jupyter separately (`python -m pip install jupyter`) if needed.
 
-* Trend analysis
-* Sequential time-series forecasting
-* Stationary data modeling
+## Data and business interpretation
 
-### Features
+### Sources and validation
 
-* Captures temporal dependencies
-* Handles seasonality
-* Uses lag-based forecasting
+Dataset: [Walmart Recruiting – Store Sales Forecasting (Kaggle)](https://www.kaggle.com/competitions/walmart-recruiting-store-sales-forecasting/data).
 
----
+| File | Scope |
+|---|---|
+| `data/train.csv` | Historical target by Store, Dept, Date and holiday flag (421,570 rows) |
+| `data/stores.csv` | Lookup of store type and size (45 stores) |
+| `data/features.csv` | Store/week features such as CPI, temperature, fuel and markdowns (8,190 rows extending beyond observed target dates) |
+| `data/merged_data.csv` | Original historical join preserved for reference (421,570 rows, 20 columns) |
 
-## 3. Facebook Prophet Model
+`merge.py` verifies unique store/department/date target keys, many-to-one metadata matches, complete key coverage, and holiday agreement. It preserves 1,285 negative net-sales observations (returns/adjustments may contribute) and leaves missing markdown values missing rather than treating them as zero. Forecasts use the original target CSV, not future metadata.
 
-Facebook Prophet was implemented for advanced forecasting with seasonality handling.
+The report compares historical weekly network sales: 10 holiday weeks averaged approximately $50.53 million, while 133 nonholiday weeks averaged $46.86 million. The difference is descriptive, not proof that holidays causally raised sales. Store coverage and department mix can vary over time.
 
-### Prophet Features
+### Volatility review signal
 
-* Automatic trend detection
-* Weekly seasonality
-* Yearly seasonality
-* Holiday-aware forecasting
-* Robust handling of missing data
+Compute each department's observed weekly total across stores, then calculate standard deviation divided by positive mean net sales (coefficient of variation). `high_volatility_flag` uses a transparent, arbitrary 0.50 threshold. The report includes observed-week count and coverage so sparsity is visible. Nonpositive means and single-observation groups yield a missing estimate and flag, not a falsely reassuring zero.
 
-### Why Prophet?
+[Department volatility report](reports/department_volatility.csv). Departments with high volatility may merit inventory review, but *actual stockouts cannot be identified from historical sales alone*. The dataset has no stock level, on-shelf availability, lost-sale or replenishment labels; observed sales are an imperfect proxy for latent demand.
 
-Prophet performs well on business time-series data with:
-
-* Seasonal demand spikes
-* Holiday effects
-* Non-linear trends
-
-### Forecasting Capability
-
-* 12-week future sales forecasting
-* Trend decomposition
-* Seasonal pattern analysis
-
----
-
-# Model Evaluation Metrics
-
-The models were evaluated using:
-
-## RMSE
-
-Root Mean Squared Error
-
-Measures prediction error magnitude.
-
-## MAE
-
-Mean Absolute Error
-
-Measures average forecasting error.
-
----
-
-# Inventory Risk Detection
-
-A stockout risk detection module was implemented to identify high-risk departments.
-
-## Method Used
-
-Volatility Score:
+## Engineering structure
 
 ```text
-Volatility = Standard Deviation / Average Sales
+merge.py                 Validated join command
+src/data.py              Decoupled ingestion and metadata checks
+src/forecasting.py       Shared chronological benchmark and strict date alignment
+src/arima_model.py       ARIMA entry point
+src/prophet_model.py     Prophet entry point
+src/EDA.py               Weekly and store-level descriptive output
+src/stockout_risk.py    Historical coefficient-of-variation review signal
+src/reporting.py         Charts generated directly from result files
+tests/test_pipeline.py   Regression tests for split, leakage, metrics, joins and volatility
+reports/                 Versioned CSV / JSON evidence from the new evaluation
+notebooks/               Interactive walkthrough reusing the same code
+.github/workflows/       Unit-test and baseline smoke-test workflow
 ```
 
-Departments with high volatility were flagged as:
+The earlier `charts/` and `Output/stockout_risk_departments.csv` are retained as historical project artifacts, **not current evaluation evidence**. Regenerate updated plots with `src.reporting`. GitHub Actions workflow is supplied; local tests and both full benchmarks were run, not a claim of a remote CI result.
 
-```text
-At Risk
-```
+## Limitations and responsible next steps
 
-## Business Use Case
+- Results cover one 12-week window and two scope choices. Use rolling-origin evaluation before claiming a robust winner.
+- For individual stores and departments, compare a common date range and count missing weeks; do not infer that absent rows have zero sales.
+- Add only covariates known at the forecast origin (e.g., planned promotions); realized future external features may leak information.
+- Evaluate intervals, forecast bias, and cost-aware inventory policies with actual availability and stock data.
+- Add a deployed API or dashboard only after the workflow is validated; this project currently provides a local reproducible analytical pipeline.
 
-This helps retailers:
+## Interview walkthrough
 
-* Prepare inventory before peak demand
-* Reduce stockout probability
-* Improve supply chain planning
+1. Explain the grain of the target and how many-to-one joins prevent duplicated sales.
+2. Explain why chronological split and a fixed forecast origin matter more than a random train/test split for time-series data.
+3. Explain RMSE (penalizes large errors more) and MAE (average absolute dollar error). Discuss why the simple seasonal benchmark beat the two complex models for Store 1 / Dept 1.
+4. Show the CSV predictions and date-aligned scoring rather than just quoting a percentage.
+5. Explain why demand volatility does not prove a stockout and what additional data is necessary.
 
----
-
-# Key Insights
-
-## Business Insights Generated
-
-* Holiday weeks significantly increase weekly sales
-* Certain stores consistently outperform others
-* Q4 months show major seasonal spikes
-* High volatility departments are more prone to stockouts
-* Prophet performed better than baseline forecasting methods
-
----
-
-# Repository Structure
-
-```text
-walmart-demand-forecasting/
-│
-├── data/
-├── notebooks/
-├── src/
-├── charts/
-├── outputs/
-├── README.md
-├── requirements.txt
-└── .gitignore
-```
-
----
-
-# Future Improvements
-
-Possible future enhancements include:
-
-* LSTM-based deep learning forecasting
-* Real-time forecasting API
-* Streamlit dashboard deployment
-* Automated retraining pipeline
-* Store-wise model optimization
-* Inventory recommendation engine
-
----
-
-# Conclusion
-
-This project demonstrates the application of machine learning, statistical forecasting, and business analytics in solving real-world retail forecasting problems. By combining ARIMA, Facebook Prophet, EDA, and inventory risk analysis, the system provides valuable insights for demand forecasting and operational planning.
-
-The project highlights practical skills in:
-
-* Time-series forecasting
-* Data analytics
-* Statistical modeling
-* Business intelligence
-* Retail demand analysis
-* Machine learning workflows
+Portfolio revision: reproducibility, validation, benchmark corrections, tests and documentation were prepared with AI assistance; the implemented changes and results should be reviewed and explained before claiming them as independent work.

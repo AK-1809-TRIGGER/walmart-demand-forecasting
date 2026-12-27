@@ -1,54 +1,31 @@
-import pandas as pd
-import numpy as np
+"""Reproducible descriptive reports; no causal inference or stockout labels."""
+import argparse
+import json
+from pathlib import Path
 
-train = pd.read_csv("G:\\walmart-demand-forecasting\\data\\train.csv")
-features = pd.read_csv("G:\\walmart-demand-forecasting\\data\features.csv")
-stores = pd.read_csv("G:\\walmart-demand-forecasting\\data\\store.csv")
-df = pd.read_csv(r"G:\walmart-demand-forecasting\data\\merged_data.csv")
-df = train.merge(features, on=["Store", "Date", "IsHoliday"])
-df = df.merge(stores, on="Store")
+if __package__:
+    from .data import DATA_DIR, ROOT, dataset_summary, load_sales
+else:
+    from data import DATA_DIR, ROOT, dataset_summary, load_sales
 
-df["Date"] = pd.to_datetime(df["Date"])
 
-df.fillna(0, inplace=True)
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "reports/generated")
+    args = parser.parse_args()
+    sales = load_sales(args.data_dir)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    weekly = sales.groupby(["Date", "IsHoliday"], as_index=False)["Weekly_Sales"].sum()
+    weekly.to_csv(args.output_dir / "weekly_sales.csv", index=False)
+    # Compare averages of weekly network totals, not individual store/dept rows.
+    holiday = weekly.groupby("IsHoliday")["Weekly_Sales"].agg(["mean", "count"]).reset_index()
+    holiday.to_csv(args.output_dir / "holiday_week_summary.csv", index=False)
+    stores = sales.groupby("Store")["Weekly_Sales"].sum().sort_values(ascending=False)
+    stores.rename("total_net_sales").to_csv(args.output_dir / "store_sales.csv")
+    print(json.dumps(dataset_summary(sales), indent=2))
+    print(holiday.to_string(index=False))
 
-weekly_sales = df.groupby("Date")["Weekly_Sales"].sum().reset_index()
 
-holiday_sales = df.groupby("IsHoliday")["Weekly_Sales"].mean().reset_index()
-
-top_stores = (
-    df.groupby("Store")["Weekly_Sales"]
-    .sum()
-    .sort_values(ascending=False)
-    .head(10)
-)
-
-dept_summary = (
-    df.groupby("Dept")["Weekly_Sales"]
-    .agg(["mean", "max", "std"])
-    .reset_index()
-)
-
-dept_summary.columns = [
-    "Dept",
-    "avg_sales",
-    "peak_sales",
-    "std_sales"
-]
-
-dept_summary["volatility"] = (
-    dept_summary["std_sales"] /
-    dept_summary["avg_sales"]
-)
-
-dept_summary["risk_flag"] = (
-    dept_summary["volatility"] > 0.5
-)
-
-at_risk = dept_summary[
-    dept_summary["risk_flag"] == True
-].sort_values("volatility", ascending=False)
-
-print(df.shape)
-print(top_stores.head())
-print(at_risk.head())
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+{
+  "train_weeks": 131,
+  "holdout_weeks": 12,
+  "train_first": "2010-02-05",
+  "train_last": "2012-08-03",
+  "holdout_first": "2012-08-10",
+  "holdout_last": "2012-10-26",
+  "scope": "all_stores"
+}

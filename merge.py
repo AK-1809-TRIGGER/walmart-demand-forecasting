@@ -1,38 +1,22 @@
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-import numpy as np
-import warnings
+"""Generate a validated merged dataset without overwriting the committed CSV."""
+import argparse
+import json
+from pathlib import Path
 
-warnings.filterwarnings('ignore')
+from src.data import DATA_DIR, ROOT, dataset_summary, merge_data
 
-train = pd.read_csv(r"G:\walmart-demand-forecasting\data\train.csv")
-stores = pd.read_csv(r"G:\walmart-demand-forecasting\data\stores.csv")
-features = pd.read_csv(r"G:\walmart-demand-forecasting\data\features.csv")
 
-df = train.merge(stores, on='Store', how='left')
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output", type=Path, default=ROOT / "reports/generated/merged_data.csv")
+    args = parser.parse_args()
+    merged = merge_data(args.data_dir)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    merged.to_csv(args.output, index=False)
+    print(json.dumps(dataset_summary(merged), indent=2))
+    print(f"Saved: {args.output}")
 
-df = df.merge(
-    features,
-    on=['Store', 'Date'],
-    how='left'
-)
 
-df['Date'] = pd.to_datetime(df['Date'])
-
-df['Year'] = df['Date'].dt.year
-df['Month'] = df['Date'].dt.month
-df['Week'] = df['Date'].dt.isocalendar().week.astype(int)
-
-df.to_csv(
-    r"G:\walmart-demand-forecasting\\data\\merged_data.csv",
-    index=False
-)
-
-print("Dataset Shape:", df.shape)
-print("Data Range:", df['Date'].min(), "to", df['Date'].max())
-print("Stores:", df['Store'].nunique(),
-      "| Departments:", df['Dept'].nunique())
-
-print("\nSample:")
-print(df.head(3))
+if __name__ == "__main__":
+    main()

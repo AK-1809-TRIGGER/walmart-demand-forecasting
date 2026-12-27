@@ -1,0 +1,6 @@
+model,rmse_usd,mae_usd
+mean_train,4402.3237,3866.3951
+naive_last,4684.6717,3413.3833
+seasonal_naive_52,1776.6567,1456.2783
+arima,3584.5738,3198.0722
+prophet,2275.5246,1808.5675
