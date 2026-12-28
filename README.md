@@ -1,5 +1,7 @@
 # Walmart weekly sales forecasting
 
+**[Open live Streamlit demo](https://abhi-walmart-forecast.streamlit.app/)** · Explore the historical holdout and compare forecasting methods.
+
 A reproducible data-science portfolio project exploring historical retail sales and comparing simple and statistical forecasts with a chronological holdout. The project asks: **does ARIMA or Prophet actually improve on a simple seasonal rule?**
 
 > Historical Kaggle competition data, not a live Walmart system or client engagement. Forecast scores are retrospective test errors; the department indicator is a historical sales-volatility proxy, not a validated stockout probability.
@@ -43,7 +45,7 @@ streamlit run streamlit_demo/app.py
 python -m unittest streamlit_demo.smoke_test
 ```
 
-Free Streamlit Community Cloud deployment: choose `AK-1809-TRIGGER/walmart-demand-forecasting`, branch `main`, main file `streamlit_demo/app.py`, Python 3.12. The adjacent dependency file keeps this read-only dashboard lightweight. No API key or secrets are required. A public deployment URL should be added here only after the cloud app is running and verified.
+Free Streamlit Community Cloud deployment: choose `AK-1809-TRIGGER/walmart-demand-forecasting`, branch `main`, main file `streamlit_demo/app.py`, Python 3.12. The adjacent dependency file keeps this read-only dashboard lightweight. No API key or secrets are required.
 
 ## Reproduce locally
 
@@ -88,7 +90,7 @@ Optional notebook walkthrough: [notebooks/walmart.ipynb](notebooks/walmart.ipynb
 
 The versioned batch can run locally with `python -m src.batch`, or in the supplied non-root Docker image. It writes separate report files and a manifest with input/report hashes; optional write-once export to private Cloud Storage (GCP) or S3 (AWS) uses provider workload identity rather than hard-coded secrets.
 
-See the [AWS ECS Fargate and Google Cloud Run Jobs deployment runbook](docs/CLOUD_DEPLOYMENT.md), including local image smoke-test instructions, example task definition, least-privilege setup, costs, failure checks and cleanup. The full batch and offline artifact upload behavior were tested locally. Docker and live cloud deployment have **not** been verified; no cloud account or resource was created.
+See the [AWS ECS Fargate and Google Cloud Run Jobs deployment runbook](docs/CLOUD_DEPLOYMENT.md), including local image smoke-test instructions, example task definition, least-privilege setup, costs, failure checks and cleanup. The full batch and offline artifact upload behavior were tested locally. Docker and AWS/GCP deployments have **not** been verified. The public Streamlit evidence dashboard is hosted separately.
 
 ## Data and business interpretation
 
