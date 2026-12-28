@@ -30,6 +30,21 @@ These numbers come from the same test dates and frozen definitions, with validat
 
 Compared with the earlier notebook, the holdout mean and standard deviation are no longer used to construct a retrospectively informed baseline. Forecast dates are now the actual Friday holdout timestamps (rather than default Sunday weeks). The ARIMA configuration has been standardized to a fixed nonseasonal model, with annual seasonality represented in the explicit seasonal-naive benchmark. This is a new evaluation, not confirmation of the earlier resume metrics.
 
+## Interactive Streamlit demo
+
+The AI-assisted dashboard explores **versioned, precomputed evidence**: switch between the two evaluation scopes, compare forecast series and rank models by RMSE/MAE, filter holiday weeks and top stores, and explore the department volatility review with coverage and threshold controls. The demo does not retrain models at runtime, access private data, or call a paid service. It is a historical portfolio demo, not a live inventory or sales forecasting system.
+
+Run locally from the repository root (Python 3.12):
+
+```bash
+python -m pip install -r streamlit_demo/requirements.txt
+streamlit run streamlit_demo/app.py
+# Exercise the actual Streamlit entry point and interactive controls
+python -m unittest streamlit_demo.smoke_test
+```
+
+Free Streamlit Community Cloud deployment: choose `AK-1809-TRIGGER/walmart-demand-forecasting`, branch `main`, main file `streamlit_demo/app.py`, Python 3.12. The adjacent dependency file keeps this read-only dashboard lightweight. No API key or secrets are required. A public deployment URL should be added here only after the cloud app is running and verified.
+
 ## Reproduce locally
 
 Python 3.12; no tokens or paid cloud resources required. From the repository root:
@@ -123,7 +138,7 @@ The earlier `charts/` and `Output/stockout_risk_departments.csv` are retained as
 - For individual stores and departments, compare a common date range and count missing weeks; do not infer that absent rows have zero sales.
 - Add only covariates known at the forecast origin (e.g., planned promotions); realized future external features may leak information.
 - Evaluate intervals, forecast bias, and cost-aware inventory policies with actual availability and stock data.
-- Add a deployed API or dashboard only after the workflow is validated; this project currently provides a local reproducible analytical pipeline.
+- The interactive evidence dashboard shows the versioned benchmark, not a live forecast service or an inventory-management API.
 
 ## Interview walkthrough
 
