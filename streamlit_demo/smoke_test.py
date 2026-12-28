@@ -1,0 +1,31 @@
+"""Run from repository root: python -m unittest streamlit_demo.smoke_test."""
+import unittest
+from pathlib import Path
+from streamlit.testing.v1 import AppTest
+
+
+class DashboardTests(unittest.TestCase):
+    def test_dashboard_interactions(self):
+        at = AppTest.from_file(
+            str(Path(__file__).with_name("app.py")), default_timeout=20
+        ).run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any(x.value == "421,570" for x in at.metric))
+        self.assertTrue(any(x.value == "$1,079,794.30" for x in at.metric))
+        at.selectbox[0].set_value("Store 1 / Dept 1").run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any(x.value == "$1,776.66" for x in at.metric))
+        at.multiselect[0].set_value([]).run()
+        self.assertFalse(at.exception)
+        at.radio[0].set_value("MAE").run()
+        self.assertFalse(at.exception)
+        at.radio[1].set_value("Holiday weeks only").run()
+        self.assertFalse(at.exception)
+        at.slider[1].set_value(4.0).run()
+        self.assertFalse(at.exception)
+        at.slider[2].set_value(100).run()
+        self.assertFalse(at.exception)
+
+
+if __name__ == "__main__":
+    unittest.main()
