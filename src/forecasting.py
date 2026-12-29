@@ -30,9 +30,16 @@ def weekly_series(sales: pd.DataFrame, store: int | None = None,
     return series.asfreq("W-FRI")
 
 
+def _validate_weekly_index(index: pd.DatetimeIndex, name: str) -> None:
+    if (not isinstance(index, pd.DatetimeIndex) or not len(index)
+            or index.hasnans or not index.is_unique
+            or not index.is_monotonic_increasing
+            or not index.equals(pd.date_range(index[0], index[-1], freq="W-FRI"))):
+        raise ValueError(f"{name} must be nonempty, unique, sorted contiguous Fridays.")
+
+
 def chronological_split(series: pd.Series, horizon: int = 12) -> tuple[pd.Series, pd.Series]:
-    if not series.index.is_unique or not series.index.is_monotonic_increasing:
-        raise ValueError("Series must be sorted by unique dates.")
+    _validate_weekly_index(series.index, "Series")
     if horizon < 1 or len(series) <= horizon:
         raise ValueError("Forecast horizon must leave at least one training observation.")
     return series.iloc[:-horizon].copy(), series.iloc[-horizon:].copy()
@@ -41,8 +48,12 @@ def chronological_split(series: pd.Series, horizon: int = 12) -> tuple[pd.Series
 def forecast_model(model: str, train: pd.Series, future_dates: pd.DatetimeIndex) -> pd.Series:
     """Only training values and future *dates* enter the model, never holdout targets."""
     horizon = len(future_dates)
-    if not horizon or not len(train) or train.index[-1] >= future_dates[0]:
-        raise ValueError("Future dates must follow a nonempty training series.")
+    _validate_weekly_index(train.index, "Training dates")
+    _validate_weekly_index(future_dates, "Future dates")
+    if future_dates[0] != train.index[-1] + pd.Timedelta(weeks=1):
+        raise ValueError("First forecast date must be the next Friday after training.")
+    if not np.isfinite(train.to_numpy(dtype=float)).all():
+        raise ValueError("Training values must be finite.")
     if model == "mean_train":
         values = np.repeat(train.mean(), horizon)
     elif model == "naive_last":
@@ -78,10 +89,22 @@ def forecast_model(model: str, train: pd.Series, future_dates: pd.DatetimeIndex)
 def score(actual: pd.Series, prediction: pd.Series) -> dict:
     if not actual.index.equals(prediction.index):
         raise ValueError("Actuals and predictions must cover exactly the same dates.")
-    error = actual.to_numpy() - prediction.to_numpy()
+    if not len(actual) or not actual.index.is_unique or not actual.index.is_monotonic_increasing:
+        raise ValueError("Score inputs require nonempty, unique, sorted dates.")
+    values = actual.to_numpy(dtype=float)
+    predicted = prediction.to_numpy(dtype=float)
+    if not np.isfinite(values).all() or not np.isfinite(predicted).all():
+        raise ValueError("Actuals and predictions must be finite.")
+    with np.errstate(over="ignore", invalid="ignore"):
+        error = values - predicted
+        squared = error ** 2
+        rmse = np.sqrt(np.mean(squared))
+        mae = np.mean(np.abs(error))
+    if not np.isfinite(error).all() or not np.isfinite(squared).all() or not np.isfinite(rmse) or not np.isfinite(mae):
+        raise ValueError("Prediction residuals exceed finite numeric limits.")
     # Sales are in dollars; MAPE is omitted since zero/negative net sales can occur.
-    return {"rmse_usd": float(np.sqrt(np.mean(error ** 2))),
-            "mae_usd": float(np.mean(np.abs(error)))}
+    return {"rmse_usd": float(rmse),
+            "mae_usd": float(mae)}
 
 
 def benchmark(series: pd.Series, horizon: int = 12,

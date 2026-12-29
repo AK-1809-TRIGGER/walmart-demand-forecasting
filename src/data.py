@@ -1,6 +1,7 @@
 """Read and validate the public Kaggle competition data committed to this repo."""
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,10 @@ def load_sales(data_dir: Path = DATA_DIR) -> pd.DataFrame:
         raise ValueError("Duplicate Store/Dept/Date keys in train.csv.")
     if not pd.api.types.is_numeric_dtype(sales["Weekly_Sales"]):
         raise ValueError("Weekly_Sales must be numeric.")
+    if not np.isfinite(sales["Weekly_Sales"].to_numpy(dtype=float)).all():
+        raise ValueError("Weekly_Sales must be finite.")
+    if not pd.api.types.is_datetime64_any_dtype(sales["Date"]) or not sales["Date"].dt.dayofweek.eq(4).all():
+        raise ValueError("Sales dates must parse as Fridays.")
     return sales.sort_values(KEY).reset_index(drop=True)
 
 
