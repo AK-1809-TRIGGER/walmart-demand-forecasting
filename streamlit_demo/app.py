@@ -139,8 +139,38 @@ with forecast_tab:
             "for fitting or feature generation. Compare ARIMA(1,1,1), Prophet with annual "
             "seasonality, and three transparent baselines. RMSE weights large errors more; "
             "MAE is average absolute error. Both are in USD; lower is better. This is one "
-            "holdout window, so conclusions should not be generalized without rolling-origin testing."
+            "holdout window; see the rolling-origin reliability check below for additional evidence."
         )
+
+    st.subheader("Rolling-origin reliability check")
+    st.caption("Three expanding training windows (107, 119, 131 Fridays), each followed by a distinct 12-week holdout. Means weight the three folds equally, not pooled RMSE.")
+    try:
+        rolling_summary = load_csv("rolling_mean_fold_metrics.csv")
+        rolling_folds = load_csv("rolling_fold_metrics.csv")
+        scoped_rolling = rolling_summary.loc[rolling_summary["scope"] == stem].copy()
+        scoped_folds = rolling_folds.loc[rolling_folds["scope"] == stem].copy()
+        if scoped_rolling.empty or scoped_folds.empty:
+            raise ValueError("Selected scope has no rolling-origin evidence.")
+        scoped_rolling["model"] = scoped_rolling["model"].map(MODEL_LABELS)
+        scoped_folds["model"] = scoped_folds["model"].map(MODEL_LABELS)
+        st.dataframe(scoped_rolling[["model","folds","holdout_points","mean_fold_rmse_usd","mean_fold_mae_usd"]]
+                     .sort_values("mean_fold_rmse_usd")
+                     .rename(columns={"model":"Model","folds":"Folds","holdout_points":"Held-out weeks",
+                         "mean_fold_rmse_usd":"Mean fold RMSE (USD)","mean_fold_mae_usd":"Mean fold MAE (USD)"}),
+                     hide_index=True, column_config={"Mean fold RMSE (USD)":st.column_config.NumberColumn(format="dollar"),
+                         "Mean fold MAE (USD)":st.column_config.NumberColumn(format="dollar")})
+        with st.expander("View individual historical folds"):
+            st.dataframe(scoped_folds[["fold","model","train_last","holdout_first","holdout_last","rmse_usd","mae_usd"]]
+                         .rename(columns={"fold":"Fold","model":"Model","train_last":"Training through",
+                            "holdout_first":"Holdout start","holdout_last":"Holdout end","rmse_usd":"RMSE (USD)","mae_usd":"MAE (USD)"}),
+                         hide_index=True)
+        st.download_button("Download all rolling-origin fold metrics (CSV)",
+                           (REPORTS/"rolling_fold_metrics.csv").read_bytes(),
+                           file_name="rolling_fold_metrics.csv",mime="text/csv",key="rolling_folds_download")
+        st.caption("Historical robustness check only. No guarantee of future sales, and not all folds/models have the same winner.")
+    except (OSError,ValueError,KeyError) as exc:
+        st.warning(f"Rolling-origin evidence unavailable ({type(exc).__name__}); original holdout benchmark remains available.")
+
 
 with history_tab:
     st.subheader("Historical weekly net sales")
@@ -226,3 +256,4 @@ with review_tab:
 st.divider()
 st.caption("Data and methodology: [Kaggle competition](https://www.kaggle.com/competitions/walmart-recruiting-store-sales-forecasting/data) · "
            "[GitHub repository, source code and evidence](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting)")
+

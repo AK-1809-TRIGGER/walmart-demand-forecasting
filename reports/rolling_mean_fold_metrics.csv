@@ -1,0 +1,11 @@
+model,folds,holdout_points,mean_fold_rmse_usd,mean_fold_mae_usd,scope
+mean_train,3,36,1990367.58,1453298.711,all_stores
+naive_last,3,36,2678943.122,2309636.839,all_stores
+seasonal_naive_52,3,36,1925737.93,1510077.651,all_stores
+arima,3,36,2020824.726,1492551.751,all_stores
+prophet,3,36,1742031.381,1235472.316,all_stores
+mean_train,3,36,7402.89161,5841.701212,store_1_dept_1
+naive_last,3,36,12569.03827,11596.72,store_1_dept_1
+seasonal_naive_52,3,36,6403.95049,4111.099167,store_1_dept_1
+arima,3,36,14220.91285,13490.01743,store_1_dept_1
+prophet,3,36,4582.856131,3634.78586,store_1_dept_1

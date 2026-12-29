@@ -12,9 +12,18 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertTrue(any(x.value == "421,570" for x in at.metric))
         self.assertTrue(any(x.value == "$1,079,794.30" for x in at.metric))
+        self.assertTrue(any(x.value == "Rolling-origin reliability check" for x in at.subheader))
+        rolling = [d.value for d in at.dataframe if "Mean fold RMSE (USD)" in d.value.columns]
+        self.assertEqual(len(rolling), 1)
+        self.assertEqual(len(rolling[0]), 5)
+        self.assertAlmostEqual(rolling[0]["Mean fold RMSE (USD)"].min(), 1742031.38, delta=.02)
         at.selectbox[0].set_value("Store 1 / Dept 1").run()
         self.assertFalse(at.exception)
         self.assertTrue(any(x.value == "$1,776.66" for x in at.metric))
+        rolling = [d.value for d in at.dataframe if "Mean fold RMSE (USD)" in d.value.columns]
+        self.assertEqual(len(rolling), 1)
+        self.assertAlmostEqual(rolling[0]["Mean fold RMSE (USD)"].min(), 4582.86, delta=.02)
+        self.assertIn("Download all rolling-origin fold metrics (CSV)", [e.label for e in at.get("download_button")])
         at.multiselect[0].set_value([]).run()
         self.assertFalse(at.exception)
         at.radio[0].set_value("MAE").run()
@@ -29,3 +38,4 @@ class DashboardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

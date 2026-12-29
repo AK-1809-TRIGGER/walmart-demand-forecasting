@@ -151,3 +151,7 @@ The earlier `charts/` and `Output/stockout_risk_departments.csv` are retained as
 5. Explain why demand volatility does not prove a stockout and what additional data is necessary.
 
 Portfolio revision: reproducibility, validation, benchmark corrections, tests and documentation were prepared with AI assistance; the implemented changes and results should be reviewed and explained before claiming them as independent work.
+
+## Rolling-origin robustness check
+
+The original single-holdout benchmark above is preserved. The additional expanding-origin backtest evaluates three nonoverlapping 12-week holdouts for both scopes and reports mean fold RMSE/MAE, not pooled RMSE or future-sales accuracy. See [methodology, results, and reproduction commands](BACKTEST.md) and the rolling-origin section of the existing live dashboard.
