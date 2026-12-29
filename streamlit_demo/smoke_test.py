@@ -10,6 +10,10 @@ class DashboardTests(unittest.TestCase):
             str(Path(__file__).with_name("app.py")), default_timeout=20
         ).run()
         self.assertFalse(at.exception)
+        self.assertTrue(any("Real-world problem" in x.value for x in at.subheader))
+        self.assertTrue(any("training-only baselines" in x.value for x in at.markdown))
+        self.assertTrue(any("notebooks/walmart.ipynb" in x.value for x in at.markdown))
+        self.assertTrue(any("stockout labels" in x.value for x in at.caption))
         self.assertTrue(any(x.value == "421,570" for x in at.metric))
         evidence = {x.label: x.value for x in at.metric}
         self.assertEqual(evidence["Mean fold RMSE reduction"], "9.54%")

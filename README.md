@@ -12,6 +12,22 @@ Python · Pandas · NumPy · ARIMA · Prophet · Streamlit · GitHub Actions
 
 > Dataset: 2010-02-05 to 2012-10-26, from the historical [Kaggle Walmart competition](https://www.kaggle.com/competitions/walmart-recruiting-store-sales-forecasting/data). This is an analytical portfolio demo, not an official Walmart system or client engagement.
 
+## Real-world problem and solution
+
+**Business problem:** Weekly retail sales fluctuate with seasonal and holiday patterns. Planners need a reliable way to compare forecasts before choosing an approach, rather than assuming the most complex model is always best. Sales data alone cannot reveal stock levels or estimate lost demand.
+
+**What this project solves:**
+
+| Issue | Implemented solution | Practical application |
+|---|---|---|
+| Backtest leakage can make forecasts look artificially strong | Replaced retrospectively informed baselines with training-only rules; each forecast uses a strictly earlier data window | Compare methods fairly before using a forecast for planning |
+| Different stores and departments may need different models | Compared five methods across aggregate and store/department scopes, over three chronological holdouts | Check whether a simple seasonal rule outperforms complex models for a given series |
+| Fragmented results make it difficult to investigate errors or variable sales | Built a read-only Streamlit evidence explorer with model selection, holiday/weekly history, department volatility thresholds and downloadable reports | A planning analyst could review volatile departments and decide where further inventory investigation is warranted |
+
+**Verified project outcome:** Across 36 held-out weeks per scope, Prophet reduced mean fold RMSE by **9.54%** and mean fold MAE by **18.18%** versus seasonal naive on aggregate historical sales. Seasonal naive instead won the final Store 1 / Dept 1 fold. This supports scope-specific model selection rather than a universal winner; no future-sales accuracy, stockout rate, or realised savings are claimed.
+
+**Project files:** [Analysis notebook](notebooks/walmart.ipynb) · [Forecast pipeline](src/forecasting.py) · [Backtest](src/backtest.py) · [Forecast metrics CSV](reports/rolling_fold_metrics.csv) · [Department review CSV](reports/department_volatility.csv) · [Streamlit dashboard source](streamlit_demo/app.py)
+
 ## Performance benchmarks
 
 ### Rolling-origin reliability test

@@ -116,6 +116,38 @@ c3.metric("Departments", f"{audit['departments']:,}", border=True)
 c4.metric("Observed weeks", f"{audit['weeks']:,}", border=True)
 st.caption(f"Coverage: {audit['first_week']} to {audit['last_week']} · Historical net sales, USD")
 
+st.subheader("Real-world problem → solution → decision support")
+problem, solution, use = st.columns(3, gap="medium")
+with problem.container(border=True):
+    st.markdown("**01 / The problem**")
+    st.markdown(
+        "Holiday demand and seasonal swings make retail sales hard to plan. "
+        "A forecast that uses information from its own test period can appear better than it really is."
+    )
+with solution.container(border=True):
+    st.markdown("**02 / What the project solves**")
+    st.markdown(
+        "Replaced retrospectively informed baselines with training-only baselines. "
+        "Validated sales joins, compared five methods in chronological holdouts, "
+        "and built an interactive dashboard to inspect forecast errors and sales volatility."
+    )
+with use.container(border=True):
+    st.markdown("**03 / How a retailer could use it**")
+    st.markdown(
+        "A planning analyst could compare the seasonal baseline with Prophet or ARIMA, "
+        "test whether the winner changes by scope, and nominate volatile departments for further review."
+    )
+st.caption("Decision-support illustration only: historical sales are not future orders, inventory levels, "
+           "stockout labels, or proof of realised business savings. Actual stock data is needed before "
+           "making replenishment decisions.")
+st.markdown(
+    "**Explore the project files:** "
+    "[Analysis notebook](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/blob/main/notebooks/walmart.ipynb) · "
+    "[Forecast pipeline](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/blob/main/src/forecasting.py) · "
+    "[Rolling benchmark metrics](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/blob/main/reports/rolling_fold_metrics.csv) · "
+    "[Department review CSV](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/blob/main/reports/department_volatility.csv)"
+)
+
 # Surface the versioned aggregate backtest before the interactive scope controls.
 # Compute deltas from the actual committed evidence rather than fixed UI strings.
 st.subheader("Measured performance | aggregate benchmark")
