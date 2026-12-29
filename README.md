@@ -1,157 +1,142 @@
-# Walmart weekly sales forecasting
+# Walmart Demand Forecasting
 
-**[Open live Streamlit demo](https://abhi-walmart-forecast.streamlit.app/)** · Explore the historical holdout and compare forecasting methods.
+[**Open the live Streamlit dashboard**](https://abhi-walmart-forecast.streamlit.app/) · [Benchmark evidence](BACKTEST.md) · [CI checks](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/actions)
 
-A reproducible data-science portfolio project exploring historical retail sales and comparing simple and statistical forecasts with a chronological holdout. The project asks: **does ARIMA or Prophet actually improve on a simple seasonal rule?**
+A reproducible retail analytics portfolio project that compares five forecasting approaches on historical Walmart store sales. The central question: **when does a statistical forecast actually outperform a simple seasonal rule?**
 
-> Historical Kaggle competition data, not a live Walmart system or client engagement. Forecast scores are retrospective test errors; the department indicator is a historical sales-volatility proxy, not a validated stockout probability.
+Python · Pandas · NumPy · ARIMA · Prophet · Streamlit · GitHub Actions
 
-## Results at a glance
+| Historical sales records | Stores | Department IDs | Observed Fridays |
+|---:|---:|---:|---:|
+| **421,570** | **45** | **81** | **143** |
 
-**All committed sales records:** 421,570 store/dept/week observations, 45 stores, 81 distinct department IDs, 143 Fridays (2010-02-05 to 2012-10-26). The raw CSV and previously committed merged CSV both have these counts. The earlier README listed 241,338 rows / 25 stores / 80 departments; that subset was not reproduced from the committed data, so it is not used here. The revised merge retains 421,570 rows with 19 columns (one shared holiday field rather than duplicate `IsHoliday_x` / `IsHoliday_y`).
+> Dataset: 2010-02-05 to 2012-10-26, from the historical [Kaggle Walmart competition](https://www.kaggle.com/competitions/walmart-recruiting-store-sales-forecasting/data). This is an analytical portfolio demo, not an official Walmart system or client engagement.
 
-### Leakage-free, fixed-origin holdout
+## Performance benchmarks
 
-- Train: **131 weeks**, 2010-02-05 to 2012-08-03.
-- Holdout: **12 weeks**, 2012-08-10 to 2012-10-26 (both scopes).
-- Forecast every holdout Friday from a single cutoff; no actual holdout targets are used for fit, baseline, tuning or lag features.
-- Baselines: constant **training** mean, last training observation, and last year's corresponding week (52-week seasonal naive).
-- Models: ARIMA(1,1,1) and Prophet (yearly seasonality; daily/weekly disabled because the observations are weekly). Neither model uses future sales or unknown covariates.
+### Rolling-origin reliability test
 
-| Model | Store 1 / Dept 1 RMSE ($) | Store 1 / Dept 1 MAE ($) | Aggregate RMSE ($) | Aggregate MAE ($) |
+**9.54% lower mean fold RMSE** and **18.18% lower mean fold MAE** for Prophet against the seasonal-naive baseline in the aggregate series, over three chronological test windows.
+
+| Aggregate model | Mean fold RMSE (USD) ↓ | Mean fold MAE (USD) ↓ |
+|---|---:|---:|
+| Training mean | 1,990,367.58 | 1,453,298.71 |
+| Last observation | 2,678,943.12 | 2,309,636.84 |
+| 52-week seasonal naive | 1,925,737.93 | 1,510,077.65 |
+| ARIMA(1,1,1) | 2,020,824.73 | 1,492,551.75 |
+| **Prophet** | **1,742,031.38** | **1,235,472.32** |
+
+- **Three** expanding training windows (107, 119, 131 Fridays), each followed by a distinct 12-week holdout: **36** held-out weeks per scope.
+- Five models × three folds × two scopes = **30** model-fold evaluations. No forecast uses future sales to fit its own fold.
+- The percentages compare arithmetic means of the three fold errors, not pooled RMSE or future accuracy. The training mean wins the first aggregate fold; Prophet wins the next two. At the store/department scope, Prophet has the lowest mean fold RMSE, while the seasonal baseline wins the final fold.
+- One measured local evaluation of all 30 model-fold fits took approximately **18.5 seconds** (Python 3.12, historical data, local host). Not a throughput guarantee or production SLA. The Streamlit app reads cached precomputed reports rather than fitting models for each visitor.
+
+[Full backtest methodology](BACKTEST.md) · [Fold metrics CSV](reports/rolling_fold_metrics.csv) · [Mean fold metrics CSV](reports/rolling_mean_fold_metrics.csv) · [Aligned predictions CSV](reports/rolling_fold_predictions.csv)
+
+### Original 12-week holdout: model choice depends on scope
+
+Train 131 weeks (through 2012-08-03), forecast all 12 Fridays from 2012-08-10 to 2012-10-26 at a fixed origin. The final window is also the last rolling-origin fold above; it is not an independent fourth test.
+
+| Model | Aggregate RMSE (USD) ↓ | Aggregate MAE (USD) ↓ | Store 1 / Dept 1 RMSE (USD) ↓ | Store 1 / Dept 1 MAE (USD) ↓ |
 |---|---:|---:|---:|---:|
-| Training mean | 4,402.32 | 3,866.40 | 1,794,183.45 | 1,352,197.39 |
-| Last training week | 4,684.67 | 3,413.38 | 1,969,608.58 | 1,442,375.23 |
-| 52-week seasonal naive | **1,776.66** | **1,456.28** | 1,160,987.12 | 974,641.62 |
-| ARIMA(1,1,1) | 3,584.57 | 3,198.07 | 1,799,569.53 | 1,342,710.17 |
-| Prophet | 2,275.52 | 1,808.57 | **1,079,794.30** | **833,875.45** |
+| Training mean | 1,794,183.45 | 1,352,197.39 | 4,402.32 | 3,866.40 |
+| Last training week | 1,969,608.58 | 1,442,375.23 | 4,684.67 | 3,413.38 |
+| 52-week seasonal naive | 1,160,987.12 | 974,641.62 | **1,776.66** | **1,456.28** |
+| ARIMA(1,1,1) | 1,799,569.53 | 1,342,710.17 | 3,584.57 | 3,198.07 |
+| Prophet | **1,079,794.30** | **833,875.45** | 2,275.52 | 1,808.57 |
 
-These numbers come from the same test dates and frozen definitions, with validated Pandas joins and Pandas/NumPy aggregation. Lower is better. Aggregate Prophet had the lowest errors **at the aggregate scope**; seasonal naive was better at Store 1 / Dept 1. The model choice is not universal; a different test period, scope or feature availability could reverse the result. No training accuracy or financial impact is claimed.
+RMSE emphasises larger errors; MAE is average absolute error. Both are in USD and lower is better. A complex model is not always the best choice. See the [aggregate metrics](reports/all_stores_metrics.csv), [aggregate predictions](reports/all_stores_predictions.csv), [store/department metrics](reports/store_1_dept_1_metrics.csv), [store/department predictions](reports/store_1_dept_1_predictions.csv), and [split metadata](reports/all_stores_split.json).
 
-**Inspect the evidence:** [store/department metrics](reports/store_1_dept_1_metrics.csv) · [store/department predictions](reports/store_1_dept_1_predictions.csv) · [all-store metrics](reports/all_stores_metrics.csv) · [all-store predictions](reports/all_stores_predictions.csv) · [split metadata](reports/all_stores_split.json).
+## Interactive dashboard
 
-Compared with the earlier notebook, the holdout mean and standard deviation are no longer used to construct a retrospectively informed baseline. Forecast dates are now the actual Friday holdout timestamps (rather than default Sunday weeks). The ARIMA configuration has been standardized to a fixed nonseasonal model, with annual seasonality represented in the explicit seasonal-naive benchmark. This is a new evaluation, not confirmation of the earlier resume metrics.
+- **Forecast benchmark:** switch between aggregate and store/department scopes, toggle forecast series alongside actuals, rank models by RMSE or MAE, inspect each rolling fold, download CSV evidence.
+- **Historical sales:** explore weekly holiday/non-holiday patterns and compare total sales by store.
+- **Department review:** adjust coverage and coefficient-of-variation thresholds to identify historically volatile sales patterns; download the versioned report.
+- Read-only, report-driven interface. No API key, private data, external inference service or live model training is required. Free Streamlit hosting may suspend an inactive app; use the wake control if shown.
 
-## Interactive Streamlit demo
-
-The AI-assisted dashboard explores **versioned, precomputed evidence**: switch between the two evaluation scopes, compare forecast series and rank models by RMSE/MAE, filter holiday weeks and top stores, and explore the department volatility review with coverage and threshold controls. The demo does not retrain models at runtime, access private data, or call a paid service. It is a historical portfolio demo, not a live inventory or sales forecasting system.
-
-Run locally from the repository root (Python 3.12):
+Run the dashboard locally from the repository root:
 
 ```bash
 python -m pip install -r streamlit_demo/requirements.txt
 streamlit run streamlit_demo/app.py
-# Exercise the actual Streamlit entry point and interactive controls
-python -m unittest streamlit_demo.smoke_test
+python -m unittest streamlit_demo.smoke_test -v
 ```
 
-Free Streamlit Community Cloud deployment: choose `AK-1809-TRIGGER/walmart-demand-forecasting`, branch `main`, main file `streamlit_demo/app.py`, Python 3.12. The adjacent dependency file keeps this read-only dashboard lightweight. No API key or secrets are required.
+For Streamlit Community Cloud, select this repository, branch `main`, and `streamlit_demo/app.py` with Python 3.12. The adjacent dependency file is lightweight and independent of the offline model-training dependencies.
 
-## Reproduce locally
+## Architecture and engineering workflow
 
-Python 3.12; no tokens or paid cloud resources required. From the repository root:
+```text
+Historical target CSV + store/week metadata
+   ├─ Validated join + EDA ──> weekly/store/holiday evidence
+   ├─ Target-only chronological evaluation
+   │    ├─ Fixed 131/12 split
+   │    └─ Three expanding-origin folds
+   │         └─ date-aligned predictions + RMSE/MAE tables
+   └─ Department volatility + coverage review
+                ↓
+       versioned CSV / JSON reports
+                ↓
+       cached Streamlit evidence explorer
+```
+
+| Component | Implementation |
+|---|---|
+| Data and join validation | [`merge.py`](merge.py), [`src/data.py`](src/data.py) |
+| Forecasts and scoring | [`src/forecasting.py`](src/forecasting.py), [`src/backtest.py`](src/backtest.py) |
+| Descriptive analytics | [`src/EDA.py`](src/EDA.py), [`src/stockout_risk.py`](src/stockout_risk.py) |
+| Chart and batch reports | [`src/reporting.py`](src/reporting.py), [`src/batch.py`](src/batch.py) |
+| UI and regression checks | [`streamlit_demo/app.py`](streamlit_demo/app.py), [`streamlit_demo/smoke_test.py`](streamlit_demo/smoke_test.py), [`tests/`](tests/) |
+| CI workflow | [GitHub Actions](.github/workflows/tests.yml) |
+
+**Validation:** 33 core regression tests and one interactive Streamlit smoke-test method cover data integrity, strict chronological splitting, leakage checks, date alignment, scoring, rolling folds, report output and the app controls. CI additionally runs historical-data baseline and batch smoke checks. See current [CI history](https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/actions) for results rather than treating a static badge as proof.
+
+## Reproduce the analysis
+
+Python 3.12, from the repository root:
 
 ```bash
 python -m venv .venv
-# macOS/Linux:
+# macOS / Linux
 source .venv/bin/activate
-# Windows PowerShell instead:
-# .venv\Scripts\Activate.ps1
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 
-# 1. Validate raw inputs and reproduce the joined dataset.
 python merge.py
-# 2. Descriptive statistics and data quality.
 python -m src.EDA
-# 3. Comparable 12-week forecasting evaluation on both scopes.
 python -m src.forecasting
 python -m src.forecasting --all-stores
-# 4. Department volatility (descriptive, not a stockout classifier).
+python -m src.backtest
 python -m src.stockout_risk
-# 5. Render charts from the generated prediction / metric tables.
 python -m src.reporting
-# 6. Run the regression tests.
 python -m unittest discover -s tests -v
 ```
 
-Outputs default to `reports/generated/` (ignored by Git), separate from versioned evidence in `reports/`. The generated joined CSV does not overwrite the original. Use `--output-dir reports` or `--output reports/department_volatility.csv` only when intentionally refreshing the committed result snapshots.
+Outputs default to ignored `reports/generated/`; versioned evidence is in `reports/`. Generated joins do not replace the committed original. The rolling backtest writes a new hash-manifest directory per run. For fast evaluation, run `python -m src.forecasting --models mean_train naive_last seasonal_naive_52`. The original `python src/arima_model.py` and `python src/prophet_model.py` entry points still work; the CLI accepts `--store N --dept N`, rejects missing intermediate weeks rather than silently zero-imputing, and shares the benchmark implementation. Optional [notebook walkthrough](notebooks/walmart.ipynb) requires Jupyter separately.
 
-For faster iteration without fitting ARIMA/Prophet:
+### Batch and cloud preparation
 
-```bash
-python -m src.forecasting --models mean_train naive_last seasonal_naive_52
-```
+`python -m src.batch` writes isolated report files and input/report hashes. Optional write-once private Cloud Storage (GCP) or S3 (AWS) export uses workload identity rather than hard-coded secrets. See the [AWS Fargate and Google Cloud Run Jobs deployment runbook](docs/CLOUD_DEPLOYMENT.md), example task definition, least-privilege policy and cleanup. Local batch and offline export behavior were tested; the included non-root Docker image and AWS/GCP deployments have not been verified. The public Streamlit evidence dashboard is hosted separately.
 
-The original script entry points also work: `python src/arima_model.py` or `python src/prophet_model.py`. They run the same baselines and specified model. To explore other series, use `--store N --dept N`; series with absent intermediate weeks are rejected instead of silently zero-imputing sales.
+## Data quality and assumptions
 
-Optional notebook walkthrough: [notebooks/walmart.ipynb](notebooks/walmart.ipynb) reuses these exact functions rather than duplicating model code. Install Jupyter separately (`python -m pip install jupyter`) if needed.
-
-## Batch packaging and cloud preparation
-
-The versioned batch can run locally with `python -m src.batch`, or in the supplied non-root Docker image. It writes separate report files and a manifest with input/report hashes; optional write-once export to private Cloud Storage (GCP) or S3 (AWS) uses provider workload identity rather than hard-coded secrets.
-
-See the [AWS ECS Fargate and Google Cloud Run Jobs deployment runbook](docs/CLOUD_DEPLOYMENT.md), including local image smoke-test instructions, example task definition, least-privilege setup, costs, failure checks and cleanup. The full batch and offline artifact upload behavior were tested locally. Docker and AWS/GCP deployments have **not** been verified. The public Streamlit evidence dashboard is hosted separately.
-
-## Data and business interpretation
-
-### Sources and validation
-
-Dataset: [Walmart Recruiting – Store Sales Forecasting (Kaggle)](https://www.kaggle.com/competitions/walmart-recruiting-store-sales-forecasting/data).
-
-| File | Scope |
+| Input | Scope |
 |---|---|
-| `data/train.csv` | Historical target by Store, Dept, Date and holiday flag (421,570 rows) |
-| `data/stores.csv` | Lookup of store type and size (45 stores) |
-| `data/features.csv` | Store/week features such as CPI, temperature, fuel and markdowns (8,190 rows extending beyond observed target dates) |
-| `data/merged_data.csv` | Original historical join preserved for reference (421,570 rows, 20 columns) |
+| `data/train.csv` | Historical target by Store, Dept, Date, holiday flag (421,570 records) |
+| `data/stores.csv` | Store type and size (45 stores) |
+| `data/features.csv` | Store/week metadata (8,190 rows, extending beyond target dates) |
+| `data/merged_data.csv` | Original historical join retained for reference (421,570 rows, 20 columns) |
 
-`merge.py` verifies unique store/department/date target keys, many-to-one metadata matches, complete key coverage, and holiday agreement. It preserves 1,285 negative net-sales observations (returns/adjustments may contribute) and leaves missing markdown values missing rather than treating them as zero. Forecasts use the original target CSV, not future metadata.
+`merge.py` checks unique target keys, many-to-one metadata joins, coverage and holiday agreement. The revised join has 19 columns (one shared holiday field). It preserves 1,285 negative net-sales observations and does not turn missing markdowns into zero. Forecasts use the original target data, not future metadata. The earlier README's 241,338-row/25-store/80-department subset could not be reproduced from the committed data; it is not used as evidence here. Earlier `charts/` and `Output/stockout_risk_departments.csv` are retained only as historical artifacts, not current evaluation evidence.
 
-The report compares historical weekly network sales: 10 holiday weeks averaged approximately $50.53 million, while 133 nonholiday weeks averaged $46.86 million. The difference is descriptive, not proof that holidays causally raised sales. Store coverage and department mix can vary over time.
+The 10 holiday weeks averaged approximately $50.53m, and 133 non-holiday weeks averaged $46.86m. This is an association, not a causal claim. Department review uses standard deviation divided by positive mean weekly sales, flags above the arbitrary 0.50 threshold, and distinguishes incomplete coverage or missing estimates. Observed net sales are not necessarily latent demand; the dataset has no stock levels, availability or lost-sale labels, so the review cannot detect actual stockouts.
 
-### Volatility review signal
+## Limitations and interview focus
 
-Compute each department's observed weekly total across stores, then calculate standard deviation divided by positive mean net sales (coefficient of variation). `high_volatility_flag` uses a transparent, arbitrary 0.50 threshold. The report includes observed-week count and coverage so sparsity is visible. Nonpositive means and single-observation groups yield a missing estimate and flag, not a falsely reassuring zero.
+- Historical experiments cover two scope choices and three chronological test windows; a different series or window may reverse model rankings.
+- Baselines use training data only; ARIMA(1,1,1) and Prophet's yearly seasonality are frozen for comparison, with aligned Friday timestamps. Earlier retrospectively informed baselines are replaced, not validated as historical claims.
+- Missing observations are not assumed zero. Add only features known at the forecast origin; future realised covariates may leak information.
+- Actual production requires forecasting intervals, serving/data governance, scheduling, monitoring, drift and cost-aware evaluation with inventory data. The current app is a read-only historical evidence explorer, not a future forecasting service or stockout classifier.
+- For an interview, explain join cardinality, chronological validation, RMSE vs MAE, why the seasonal baseline wins the final Store 1/Dept 1 test, and why sales volatility alone is insufficient for inventory decisions.
 
-[Department volatility report](reports/department_volatility.csv). Departments with high volatility may merit inventory review, but *actual stockouts cannot be identified from historical sales alone*. The dataset has no stock level, on-shelf availability, lost-sale or replenishment labels; observed sales are an imperfect proxy for latent demand.
-
-## Engineering structure
-
-```text
-merge.py                 Validated join command
-src/data.py              Decoupled ingestion and metadata checks
-src/forecasting.py       Shared chronological benchmark and strict date alignment
-src/arima_model.py       ARIMA entry point
-src/prophet_model.py     Prophet entry point
-src/EDA.py               Weekly and store-level descriptive output
-src/stockout_risk.py    Historical coefficient-of-variation review signal
-src/reporting.py         Charts generated directly from result files
-tests/test_pipeline.py   Regression tests for split, leakage, metrics, joins and volatility
-reports/                 Versioned CSV / JSON evidence from the new evaluation
-notebooks/               Interactive walkthrough reusing the same code
-.github/workflows/       Unit-test and baseline smoke-test workflow
-```
-
-The earlier `charts/` and `Output/stockout_risk_departments.csv` are retained as historical project artifacts, **not current evaluation evidence**. Regenerate updated plots with `src.reporting`. GitHub Actions workflow is supplied; local tests and both full benchmarks were run, not a claim of a remote CI result.
-
-## Limitations and responsible next steps
-
-- Results cover one 12-week window and two scope choices. Use rolling-origin evaluation before claiming a robust winner.
-- For individual stores and departments, compare a common date range and count missing weeks; do not infer that absent rows have zero sales.
-- Add only covariates known at the forecast origin (e.g., planned promotions); realized future external features may leak information.
-- Evaluate intervals, forecast bias, and cost-aware inventory policies with actual availability and stock data.
-- The interactive evidence dashboard shows the versioned benchmark, not a live forecast service or an inventory-management API.
-
-## Interview walkthrough
-
-1. Explain the grain of the target and how many-to-one joins prevent duplicated sales.
-2. Explain why chronological split and a fixed forecast origin matter more than a random train/test split for time-series data.
-3. Explain RMSE (penalizes large errors more) and MAE (average absolute dollar error). Discuss why the simple seasonal benchmark beat the two complex models for Store 1 / Dept 1.
-4. Show the CSV predictions and date-aligned scoring rather than just quoting a percentage.
-5. Explain why demand volatility does not prove a stockout and what additional data is necessary.
-
-Portfolio revision: reproducibility, validation, benchmark corrections, tests and documentation were prepared with AI assistance; the implemented changes and results should be reviewed and explained before claiming them as independent work.
-
-## Rolling-origin robustness check
-
-The original single-holdout benchmark above is preserved. The additional expanding-origin backtest evaluates three nonoverlapping 12-week holdouts for both scopes and reports mean fold RMSE/MAE, not pooled RMSE or future-sales accuracy. See [methodology, results, and reproduction commands](BACKTEST.md) and the rolling-origin section of the existing live dashboard.
+**Provenance:** The original portfolio and data artifacts are retained with linked dataset attribution. Reproducibility, validation, benchmark corrections, tests, presentation and documentation were prepared with AI assistance; the implementation and results should be reviewed before claiming independent authorship.

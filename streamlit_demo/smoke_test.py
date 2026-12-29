@@ -11,6 +11,11 @@ class DashboardTests(unittest.TestCase):
         ).run()
         self.assertFalse(at.exception)
         self.assertTrue(any(x.value == "421,570" for x in at.metric))
+        evidence = {x.label: x.value for x in at.metric}
+        self.assertEqual(evidence["Mean fold RMSE reduction"], "9.54%")
+        self.assertEqual(evidence["Mean fold MAE reduction"], "18.18%")
+        self.assertEqual(evidence["Held-out Fridays per scope"], "36")
+        self.assertTrue(any("historical, not future accuracy" in x.value for x in at.caption))
         self.assertTrue(any(x.value == "$1,079,794.30" for x in at.metric))
         self.assertTrue(any(x.value == "Rolling-origin reliability check" for x in at.subheader))
         rolling = [d.value for d in at.dataframe if "Mean fold RMSE (USD)" in d.value.columns]
@@ -20,6 +25,8 @@ class DashboardTests(unittest.TestCase):
         at.selectbox[0].set_value("Store 1 / Dept 1").run()
         self.assertFalse(at.exception)
         self.assertTrue(any(x.value == "$1,776.66" for x in at.metric))
+        # The top panel explicitly remains the aggregate historical comparison.
+        self.assertEqual({x.label: x.value for x in at.metric}["Mean fold RMSE reduction"], "9.54%")
         rolling = [d.value for d in at.dataframe if "Mean fold RMSE (USD)" in d.value.columns]
         self.assertEqual(len(rolling), 1)
         self.assertAlmostEqual(rolling[0]["Mean fold RMSE (USD)"].min(), 4582.86, delta=.02)

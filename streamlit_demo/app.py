@@ -20,6 +20,61 @@ SCOPES = {
 }
 MONEY = "$%,.2f"
 
+# Static, scoped presentation only: no custom JavaScript or third-party assets.
+APP_STYLE = """
+<style>
+.forecast-hero {
+    background: linear-gradient(115deg, #10233f 0%, #173959 68%, #12545a 100%);
+    border: 1px solid #31566e;
+    border-radius: 16px;
+    padding: clamp(20px, 4vw, 40px);
+    margin: 0 0 1.25rem;
+    color: #f8fafc;
+}
+.forecast-hero .kicker {
+    color: #a5f3d4;
+    font-weight: 700;
+    font-size: .77rem;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    margin: 0 0 .55rem;
+}
+.forecast-hero h1 {
+    color: #ffffff;
+    font-size: clamp(1.75rem, 3.5vw, 2.8rem);
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    padding: 0;
+    margin: 0 0 .7rem;
+}
+.forecast-hero p {
+    color: #e0edf5;
+    font-size: 1rem;
+    line-height: 1.6;
+    margin: 0;
+    max-width: 850px;
+}
+[data-testid="stMainBlockContainer"] {padding-top: 3.2rem;}
+[data-testid="stMetric"] {border-radius: 12px;}
+[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+@media (max-width: 640px) {
+    .forecast-hero {padding: 20px 16px; border-radius: 12px;}
+    [data-testid="stMainBlockContainer"] {padding-top: 2.5rem;}
+}
+</style>
+<section class="forecast-hero" aria-label="Portfolio introduction">
+    <p class="kicker">Retail analytics / Time-series evaluation</p>
+    <h1>Walmart demand forecasting</h1>
+    <p>Can a statistical forecast improve on a simple seasonal rule? Compare five
+    approaches on chronological holdouts, explore historical sales patterns, and
+    prioritise departments for further review.</p>
+</section>
+"""
+
+SERIES_COLORS = {"Actual sales": "#2563eb", "Training mean": "#94a3b8",
+                 "Last training week": "#a855f7", "52-week seasonal naive": "#d97706",
+                 "ARIMA(1,1,1)": "#0ea5e9", "Prophet": "#0f9f83"}
+
 
 def money(value):
     return f"${value:,.2f}"
@@ -36,11 +91,8 @@ def load_json(name):
 
 
 st.set_page_config(page_title="Walmart demand forecasting", page_icon="📈", layout="wide")
-st.title("Walmart demand forecasting")
+st.markdown(APP_STYLE, unsafe_allow_html=True)
 st.caption(
-    "Historical retail sales · Leakage-free fixed-origin benchmark · Interactive evidence explorer"
-)
-st.info(
     "Portfolio demonstration using committed historical data from the Kaggle Walmart "
     "forecasting competition. This is not a live Walmart system or a claim of financial "
     "impact. Forecasts are precomputed retrospective holdout predictions, not future sales."
@@ -58,12 +110,43 @@ except (OSError, ValueError, KeyError) as exc:
     st.stop()
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Sales records", f"{audit['rows']:,}")
-c2.metric("Stores", f"{audit['stores']:,}")
-c3.metric("Departments", f"{audit['departments']:,}")
-c4.metric("Observed weeks", f"{audit['weeks']:,}")
+c1.metric("Sales records", f"{audit['rows']:,}", border=True)
+c2.metric("Stores", f"{audit['stores']:,}", border=True)
+c3.metric("Departments", f"{audit['departments']:,}", border=True)
+c4.metric("Observed weeks", f"{audit['weeks']:,}", border=True)
 st.caption(f"Coverage: {audit['first_week']} to {audit['last_week']} · Historical net sales, USD")
 
+# Surface the versioned aggregate backtest before the interactive scope controls.
+# Compute deltas from the actual committed evidence rather than fixed UI strings.
+st.subheader("Measured performance | aggregate benchmark")
+st.caption("Prophet versus 52-week seasonal naive · Mean errors across three chronological holdouts")
+try:
+    agg = load_csv("rolling_mean_fold_metrics.csv")
+    agg = agg.loc[agg["scope"] == "all_stores"].set_index("model")
+    baseline = agg.loc["seasonal_naive_52"]
+    prophet = agg.loc["prophet"]
+    rmse_gain = 100 * (1 - prophet["mean_fold_rmse_usd"] / baseline["mean_fold_rmse_usd"])
+    mae_gain = 100 * (1 - prophet["mean_fold_mae_usd"] / baseline["mean_fold_mae_usd"])
+    p1, p2, p3 = st.columns(3)
+    p1.metric("Mean fold RMSE reduction", f"{rmse_gain:.2f}%", border=True,
+              help="Relative to seasonal naive. Mean of per-fold RMSEs, not pooled RMSE.")
+    p2.metric("Mean fold MAE reduction", f"{mae_gain:.2f}%", border=True,
+              help="Relative to seasonal naive. Mean of per-fold MAEs.")
+    p3.metric("Held-out Fridays per scope", f"{int(prophet['holdout_points'])}", border=True,
+              help="Three nonoverlapping 12-week test windows.")
+    st.caption(
+        f"Mean fold RMSE: {money(baseline['mean_fold_rmse_usd'])} → "
+        f"{money(prophet['mean_fold_rmse_usd'])}; mean fold MAE: "
+        f"{money(baseline['mean_fold_mae_usd'])} → {money(prophet['mean_fold_mae_usd'])}. "
+        "Lower error is better. Results are historical, not future accuracy."
+    )
+    st.markdown("**Runtime design:** cached report tables; no model training per visitor. "
+                "[Backtest methodology and local performance evidence]"
+                "(https://github.com/AK-1809-TRIGGER/walmart-demand-forecasting/blob/main/BACKTEST.md).")
+except (OSError, ValueError, KeyError, ZeroDivisionError) as exc:
+    st.warning(f"Aggregate summary unavailable ({type(exc).__name__}); use the original holdout below.")
+
+st.divider()
 forecast_tab, history_tab, review_tab = st.tabs(
     ["Forecast benchmark", "Historical sales", "Department review"]
 )
@@ -84,9 +167,9 @@ with forecast_tab:
     best_rmse = metrics.loc[metrics["rmse_usd"].idxmin()]
     best_mae = metrics.loc[metrics["mae_usd"].idxmin()]
     left, middle, right = st.columns(3)
-    left.metric("Lowest RMSE (USD)", money(best_rmse["rmse_usd"]))
-    middle.metric("Lowest MAE (USD)", money(best_mae["mae_usd"]))
-    right.metric("Held-out Fridays", split["holdout_weeks"])
+    left.metric("Lowest RMSE (USD)", money(best_rmse["rmse_usd"]), border=True)
+    middle.metric("Lowest MAE (USD)", money(best_mae["mae_usd"]), border=True)
+    right.metric("Held-out Fridays", split["holdout_weeks"], border=True)
     st.success(
         f"RMSE winner: **{MODEL_LABELS[best_rmse['model']]}** · "
         f"MAE winner: **{MODEL_LABELS[best_mae['model']]}**. "
@@ -106,7 +189,9 @@ with forecast_tab:
     selected = [key for key, label in MODEL_LABELS.items() if label in labels]
     chart = predictions[["Date", "actual", *selected]].set_index("Date")
     chart = chart.rename(columns={"actual": "Actual sales", **MODEL_LABELS})
-    st.line_chart(chart, y_label="Weekly net sales (USD)", x_label="Holdout Friday")
+    st.line_chart(chart, y_label="Weekly net sales (USD)", x_label="Holdout Friday",
+                  color=[SERIES_COLORS[col] for col in chart.columns],
+                  alt="Actual historical weekly net sales versus selected forecast models.")
     if not selected:
         st.caption("Choose a forecast series to compare it with actual sales.")
 
@@ -116,7 +201,7 @@ with forecast_tab:
     column = {"RMSE": "rmse_usd", "MAE": "mae_usd"}[metric]
     ranked = metrics.sort_values(column).copy()
     ranked["model"] = ranked["model"].map(MODEL_LABELS)
-    st.bar_chart(ranked.set_index("model")[column], horizontal=True,
+    st.bar_chart(ranked.set_index("model")[column], horizontal=True, color="#168875",
                  x_label=f"{metric} (USD)", y_label="Forecast model")
     st.dataframe(
         ranked.rename(columns={"model": "Model", "rmse_usd": "RMSE (USD)",
@@ -185,7 +270,7 @@ with history_tab:
         selected_weeks = weekly[~weekly["IsHoliday"]]
     st.line_chart(
         selected_weeks.set_index("Date")["Weekly_Sales"],
-        y_label="Weekly net sales (USD)", x_label="Friday",
+        y_label="Weekly net sales (USD)", x_label="Friday", color="#0f9f83",
     )
     st.caption(
         f"{len(selected_weeks)} weeks in view; the series preserves negative net-sales "
@@ -206,7 +291,7 @@ with history_tab:
     top_n = st.slider("Top stores to show", min_value=5, max_value=45, value=10, step=5)
     s = stores.nlargest(top_n, "total_net_sales").copy()
     s["Store"] = s["Store"].map(lambda x: f"Store {int(x)}")
-    st.bar_chart(s.set_index("Store")["total_net_sales"], horizontal=True,
+    st.bar_chart(s.set_index("Store")["total_net_sales"], horizontal=True, color="#168875",
                  x_label="Cumulative historical net sales (USD)", y_label="Store")
 
 with review_tab:
@@ -228,8 +313,8 @@ with review_tab:
         "coefficient_of_variation", ascending=False
     )
     a, b = st.columns(2)
-    a.metric("Departments eligible", len(eligible))
-    b.metric("Departments above threshold", len(flagged))
+    a.metric("Departments eligible", len(eligible), border=True)
+    b.metric("Departments above threshold", len(flagged), border=True)
     st.caption(
         "CV = standard deviation / positive mean weekly net sales. Missing estimates "
         "and departments below the minimum coverage are excluded, not treated as zero."
